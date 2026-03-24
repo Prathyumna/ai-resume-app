@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - AI Resume Generator</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        /* Dashboard Specific Styles */
+        body { background: linear-gradient(135deg, #e0e7ff, #fae8ff); margin: 0; padding: 0; box-sizing: border-box; }
+        [data-theme="dark"] body { background: linear-gradient(135deg, #1e1b4b, #312e81); }
+        .dashboard-container { display: flex; height: 100vh; overflow: hidden; }
+        
+        .sidebar { width: 260px; background: var(--card-bg); backdrop-filter: blur(16px); border-right: 1px solid var(--card-border); padding: 2rem 1rem; display: flex; flex-direction: column; }
+        .sidebar h2 { margin-bottom: 2rem; text-align: center; color: var(--primary-color); font-size: 1.5rem; }
+        .nav-btn { display: flex; align-items: center; padding: 0.75rem 1rem; margin-bottom: 0.5rem; border-radius: 12px; background: transparent; border: none; color: var(--text-main); font-weight: 500; cursor: pointer; transition: all 0.2s; width: 100%; text-align: left; font-family: inherit; font-size: 1rem; }
+        .nav-btn:hover, .nav-btn.active { background: rgba(99, 102, 241, 0.1); color: var(--primary-color); }
+        .text-danger:hover { background: rgba(239, 68, 68, 0.1) !important; color: var(--danger) !important; }
+        
+        .main-content { flex: 1; padding: 2rem; overflow-y: auto; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; background: var(--card-bg); backdrop-filter: blur(16px); padding: 1rem 2rem; border-radius: 16px; border: 1px solid var(--card-border); box-shadow: var(--glass-shadow); }
+        .user-info { display: flex; align-items: center; gap: 1rem; font-weight: 500; }
+        .theme-toggle { background: transparent; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-main); }
+        
+        .view-section { display: none; background: var(--card-bg); backdrop-filter: blur(16px); border: 1px solid var(--card-border); border-radius: 24px; padding: 2rem; min-height: calc(100vh - 150px); box-shadow: var(--glass-shadow); }
+        .view-section.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Grid for templates */
+        .template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1.5rem; }
+        .template-card { border: 2px solid var(--input-border); border-radius: 12px; padding: 1rem; cursor: pointer; transition: all 0.2s; text-align: center; background: var(--input-bg); }
+        .template-card:hover, .template-card.selected { border-color: var(--primary-color); transform: translateY(-5px); box-shadow: 0 10px 25px rgba(99, 102, 241, 0.2); }
+        
+        /* Form grid */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+        .full-width { grid-column: 1 / -1; }
+        .section-title { margin: 2rem 0 1rem; color: var(--primary-color); border-bottom: 1px solid var(--input-border); padding-bottom: 0.5rem; }
+        
+        /* AI Chatbot */
+        .chat-window { height: 400px; overflow-y: auto; background: var(--input-bg); border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; border: 1px solid var(--input-border); display: flex; flex-direction: column; gap: 1rem;}
+        .chat-msg { max-width: 80%; padding: 0.75rem 1rem; border-radius: 12px; line-height: 1.5; font-size: 0.95rem; }
+        .chat-msg.user { background: var(--primary-color); color: white; align-self: flex-end; border-bottom-right-radius: 0; }
+        .chat-msg.ai { background: var(--input-border); color: var(--text-main); align-self: flex-start; border-bottom-left-radius: 0; }
+        .chat-input-group { display: flex; gap: 0.5rem; }
+
+        /* AI Enhance Widget */
+        .ai-enhance-widget { background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(168,85,247,0.1)); border: 1px dashed var(--primary-color); padding: 1rem; border-radius: 12px; margin-top: 1rem; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Live Preview Split */
+        .builder-container { display: flex; gap: 2rem; height: calc(100vh - 250px); }
+        .builder-form { flex: 1; overflow-y: auto; padding-right: 1rem; }
+        .builder-form::-webkit-scrollbar { width: 6px; }
+        .builder-form::-webkit-scrollbar-thumb { background: var(--input-border); border-radius: 10px; }
+        .builder-preview { flex: 1; background: white; color: black; border-radius: 12px; padding: 1rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow-y: auto; position: relative; border: 1px solid var(--input-border); }
+        
+        /* Utility */
+        h3 { margin-bottom: 0.5rem; font-size: 1.5rem; }
+
+        /* Hidden on mobile initially */
+        @media(max-width: 768px) {
+            .dashboard-container { flex-direction: column; overflow: auto; height: auto; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--card-border); padding: 1rem; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+            .nav-btn { width: auto; font-size: 0.9rem; padding: 0.5rem 0.8rem; }
+            .builder-container { flex-direction: column; height: auto; }
+            .builder-form { padding-right: 0; }
+            .builder-preview { height: 600px; }
+            .form-grid { grid-template-columns: 1fr; }
+            .view-section { min-height: auto; padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <h2>AI Resume</h2>
+            <button class="nav-btn active" data-target="view-dashboard">Dashboard</button>
+            <button class="nav-btn" data-target="view-templates" id="btn-templates-sidebar">Resume Templates</button>
+            <button class="nav-btn" data-target="view-builder" id="btn-create-edit">Create / Edit Resume</button>
+            <button class="nav-btn" data-target="view-preview">Preview & Download</button>
+            <button class="nav-btn" data-target="view-ai-chatbot">AI Chatbot</button>
+            <div style="flex:1"></div>
+            <button class="nav-btn" data-target="view-profile">User Profile</button>
+            <button class="nav-btn text-danger" id="logout-btn" style="color: var(--danger);">Logout</button>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="user-info">
+                    <span id="user-greeting">Welcome, User</span>
+                </div>
+                <div>
+                    <button class="theme-toggle" id="theme-toggle" title="Toggle Theme">🌙</button>
+                </div>
+            </header>
+
+            <!-- Views -->
+            <!-- Dashboard Home View -->
+            <section id="view-dashboard" class="view-section active">
+                <h3>Welcome to your AI Resume Generator!</h3>
+                <p style="color: var(--text-muted);">Get started by selecting a template or editing your resume directly.</p>
+                <div style="display: flex; gap: 1rem; margin-top: 2.5rem;">
+                    <button class="btn btn-primary" onclick="document.getElementById('btn-create-edit').click()">
+                        Edit Resume
+                    </button>
+                    <button class="btn btn-outline" onclick="document.getElementById('btn-templates-sidebar').click()">
+                        Browse Templates
+                    </button>
+                </div>
+            </section>
+
+            <!-- Templates View -->
+            <section id="view-templates" class="view-section">
+                <h3>Select a Template</h3>
+                <p style="margin-bottom: 2rem; color: var(--text-muted);">Choose a design for your resume. You can change this later.</p>
+                <div class="template-grid">
+                    <div class="template-card selected" data-template="modern">
+                        <h4>Modern</h4>
+                        <div style="height: 150px; background: #f1f5f9; margin-top: 1rem; border-radius: 8px;"></div>
+                    </div>
+                    <div class="template-card" data-template="professional">
+                        <h4>Professional</h4>
+                        <div style="height: 150px; background: #f8fafc; margin-top: 1rem; border-radius: 8px; border-top: 10px solid #cbd5e1;"></div>
+                    </div>
+                    <div class="template-card" data-template="minimal">
+                        <h4>Minimal</h4>
+                        <div style="height: 150px; background: #ffffff; margin-top: 1rem; border-radius: 8px;"></div>
+                    </div>
+                    <div class="template-card" data-template="creative">
+                        <h4>Creative</h4>
+                        <div style="height: 150px; background: #fdf4ff; margin-top: 1rem; border-radius: 8px; border-left: 10px solid #d946ef;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Builder View (Split with Preview) -->
+            <section id="view-builder" class="view-section">
+                <div class="builder-container">
+                    <!-- Form -->
+                    <div class="builder-form">
+                        <h3 style="margin-top: 0;">Edit Resume Details</h3>
+                        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Changes auto-save and update preview.</p>
+                        
+                        <form id="resume-form">
+                            <h4 class="section-title" style="margin-top:0;">Personal Information</h4>
+                            <div class="form-grid">
+                                <div class="input-group">
+                                    <label>First & Last Name</label>
+                                    <input type="text" id="res-name" placeholder="John Doe">
+                                </div>
+                                <div class="input-group">
+                                    <label>Email Address</label>
+                                    <input type="email" id="res-email" placeholder="john@example.com">
+                                </div>
+                                <div class="input-group">
+                                    <label>Phone Number</label>
+                                    <input type="text" id="res-phone" placeholder="+1 234 567 8900">
+                                </div>
+                                <div class="input-group">
+                                    <label>Location</label>
+                                    <input type="text" id="res-location" placeholder="New York, NY">
+                                </div>
+                                <div class="input-group">
+                                    <label>LinkedIn ID (Optional)</label>
+                                    <input type="text" id="res-linkedin" placeholder="linkedin.com/in/johndoe">
+                                </div>
+                                <div class="input-group">
+                                    <label>Portfolio / Website</label>
+                                    <input type="text" id="res-portfolio" placeholder="johndoe.com">
+                                </div>
+                            </div>
+                            
+                            <h4 class="section-title">Professional Summary</h4>
+                            <div class="input-group full-width">
+                                <textarea id="res-summary" rows="4" placeholder="Brief summary about yourself..."></textarea>
+                            </div>
+                            <!-- AI Enhance Widget for Summary -->
+                            <div class="ai-enhance-widget">
+                                <div>
+                                    <p style="font-size: 0.95rem; font-weight: 600; color: var(--primary-color);">✨ AI Enhance Summary</p>
+                                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Improve grammar and make text professional.</p>
+                                </div>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-ai-improve-summary" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Enhance</button>
+                            </div>
+
+                            <h4 class="section-title">Education</h4>
+                            <div id="education-section" class="form-grid full-width">
+                                <div class="input-group">
+                                    <label>Degree</label>
+                                    <input type="text" id="res-edu-degree" placeholder="B.S.">
+                                </div>
+                                <div class="input-group">
+                                    <label>Department / Major</label>
+                                    <input type="text" id="res-edu-department" placeholder="Computer Science">
+                                </div>
+                                <div class="input-group">
+                                    <label>College / University</label>
+                                    <input type="text" id="res-edu-college" placeholder="University of Technology">
+                                </div>
+                                <div class="input-group">
+                                    <label>Year / Duration</label>
+                                    <input type="text" id="res-edu-year" placeholder="2020 - 2024">
+                                </div>
+                            </div>
+
+                            <h4 class="section-title">Work Experience</h4>
+                            <div class="input-group full-width">
+                                <textarea id="res-experience" rows="5" placeholder="Software Engineer at Company X (2021-Present)&#10;- Developed scalable web applications&#10;- Improved system performance by 20%"></textarea>
+                            </div>
+                            <div class="ai-enhance-widget">
+                                <div>
+                                    <p style="font-size: 0.95rem; font-weight: 600; color: var(--primary-color);">✨ AI Enhance Experience</p>
+                                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">Optimize resume wording for impact.</p>
+                                </div>
+                                <button type="button" class="btn btn-outline btn-sm" id="btn-ai-improve-exp" style="padding: 0.5rem 1rem; font-size: 0.85rem;">Enhance</button>
+                            </div>
+
+                            <h4 class="section-title">Skills</h4>
+                            <div class="input-group full-width">
+                                <input type="text" id="res-skills" placeholder="JavaScript, React, Node.js, HTML, CSS (comma separated)">
+                            </div>
+
+                            <h4 class="section-title">Projects</h4>
+                            <div class="input-group full-width">
+                                <textarea id="res-projects" rows="4" placeholder="Project Name: Description..."></textarea>
+                            </div>
+
+                            <h4 class="section-title">Certifications</h4>
+                            <div class="input-group full-width">
+                                <input type="text" id="res-certifications" placeholder="AWS Certified Developer, CompTIA Security+">
+                            </div>
+                            
+                            <div style="height: 50px;"></div> <!-- spacer -->
+                        </form>
+                    </div>
+
+                    <!-- Live Preview -->
+                    <div class="builder-preview">
+                        <!-- Scale down wrapper to fit in container naturally without scroll if possible, but scroll is set just in case -->
+                        <div id="live-preview-container" style="zoom: 0.6; transform-origin: top left; pointer-events: none;">
+                            <div style="text-align: center; color: #94a3b8; margin-top: 5rem; font-size: 2rem;">Loading Preview...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Preview & Download Full View -->
+            <section id="view-preview" class="view-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+                    <h3>Full Resume Preview</h3>
+                    <button class="btn btn-primary" id="btn-download-pdf">📥 Download PDF</button>
+                </div>
+                <div style="background: var(--card-border); padding: 2rem; border-radius: 12px; display: flex; justify-content: center; overflow-x: auto;">
+                    <div id="full-preview-export-wrapper" style="background: white; color: black; width: 210mm; height: 297mm; position: relative; overflow: hidden; box-sizing: border-box; box-shadow: 0 10px 30px rgba(0,0,0,0.1);">
+                        <!-- The resume injects here for full quality PDF Export -->
+                        <div id="full-preview-container" style="width: 100%; height: 100%; padding: 15mm; box-sizing: border-box; overflow: hidden;"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- AI Chatbot View -->
+            <section id="view-ai-chatbot" class="view-section">
+                <h3>AI Career Assistant</h3>
+                <p style="color: var(--text-muted); margin-bottom: 2rem;">Ask for resume tips, career advice, and interview preparation.</p>
+                
+                <div style="max-width: 600px; margin: 0 auto;">
+                    <div class="chat-window" id="chat-window">
+                        <div class="chat-msg ai">Hello! I'm your AI Career Assistant. How can I help you with your resume or career today?</div>
+                    </div>
+                    <form id="chat-form" class="chat-input-group">
+                        <input type="text" id="chat-input" required placeholder="E.g., How to write a summary for a web developer?" style="flex: 1; padding: 0.75rem 1rem; border-radius: 12px; border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-main); font-size: 1rem;">
+                        <button type="submit" class="btn btn-primary" id="chat-send-btn">Send</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Profile View -->
+            <section id="view-profile" class="view-section">
+                <h3>User Profile</h3>
+                <div style="margin-top: 2rem; max-width: 400px;">
+                    <div class="input-group">
+                        <label>Name</label>
+                        <input type="text" id="profile-name" disabled>
+                    </div>
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="profile-email" disabled>
+                    </div>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 1rem;">Account created: <span id="profile-date">N/A</span></p>
+                    
+                    <hr style="margin: 2rem 0; border: none; border-top: 1px solid var(--input-border);">
+                    
+                    <h4>AI Settings</h4>
+                    <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">Enter your Google Gemini API Key to enable real generative answers for Chatbot & Enhancement.</p>
+                    <div class="input-group">
+                        <label>Gemini API Key</label>
+                        <input type="password" id="gemini-api-key" placeholder="AIzaSy...">
+                    </div>
+                    <button class="btn btn-outline btn-sm" id="btn-save-api-key" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Save Key</button>
+                    <p id="api-key-status" style="font-size: 0.85rem; margin-top: 0.5rem; color: var(--success); display: none;">Key saved to browser!</p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="js/firebase.js"></script>
+    <script type="module" src="js/dashboard.js"></script>
+    <script type="module" src="js/resume-builder.js"></script>
+    <script type="module" src="js/ai-tools.js"></script>
+</body>
+</html>
